@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/sw/bash/bin/bash
 
 # set -euo pipefail # don't set these, since this script is sourced
 

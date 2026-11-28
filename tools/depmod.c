@@ -10,6 +10,7 @@
 #include <dirent.h>
 #include <errno.h>
 #include <getopt.h>
+#include <glob.h>
 #include <limits.h>
 #include <regex.h>
 #include <stdio.h>
@@ -42,8 +43,14 @@ static const char *const default_cfg_paths[] = {
 	// clang-format off
 	SYSCONFDIR "/depmod.d",
 	"/run/depmod.d",
+#ifdef VENDOR_PKG_PREFIX
+	VENDOR_PKG_PREFIX "/*/etc/depmod.d",
+#endif
 	"/usr/local/lib/depmod.d",
 	DISTCONFDIR "/depmod.d",
+#ifdef VENDOR_PKG_PREFIX
+	VENDOR_PKG_PREFIX "/*/lib/depmod.d",
+#endif
 	"/lib/depmod.d",
 	NULL,
 	// clang-format on
@@ -898,8 +905,22 @@ static int cfg_load(struct cfg *cfg, const char *const *cfg_paths)
 	if (cfg_paths == NULL)
 		cfg_paths = default_cfg_paths;
 
-	for (i = 0; cfg_paths[i] != NULL; i++)
-		cfg_files_list(&files, &n_files, cfg_paths[i]);
+	for (i = 0; cfg_paths[i] != NULL; i++) {
+		const char *path = cfg_paths[i];
+
+		if (strpbrk(path, "*?[") != NULL) {
+			glob_t gl;
+			size_t j;
+
+			if (glob(path, GLOB_NOESCAPE, NULL, &gl) != 0)
+				continue;
+			for (j = 0; j < gl.gl_pathc; j++)
+				cfg_files_list(&files, &n_files, gl.gl_pathv[j]);
+			globfree(&gl);
+		} else {
+			cfg_files_list(&files, &n_files, path);
+		}
+	}
 
 	for (i = 0; i < n_files; i++) {
 		struct cfg_file *f = files[i];

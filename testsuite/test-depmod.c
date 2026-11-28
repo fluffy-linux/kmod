@@ -257,4 +257,26 @@ DEFINE_TEST(depmod_check_weakdep,
 		},
 	});
 
+#define SEARCH_ORDER_FLUFFY_SW_ROOTFS TESTSUITE_ROOTFS "test-depmod/search-order-fluffy-sw"
+#define SEARCH_ORDER_FLUFFY_SW_LIB_MODULES \
+	SEARCH_ORDER_FLUFFY_SW_ROOTFS MODULE_DIRECTORY "/" MODULES_UNAME
+static noreturn int depmod_search_order_fluffy_sw(const struct test *t)
+{
+	EXEC_DEPMOD();
+	exit(EXIT_FAILURE);
+}
+DEFINE_TEST(depmod_search_order_fluffy_sw,
+	.description = "check if depmod honors vendor depmod.d configs",
+	.config = {
+		[TC_UNAME_R] = MODULES_UNAME,
+		[TC_ROOTFS] = SEARCH_ORDER_FLUFFY_SW_ROOTFS,
+	},
+	.output = {
+		.files = (const struct keyval[]) {
+			{ SEARCH_ORDER_FLUFFY_SW_LIB_MODULES "/correct-modules.dep",
+			  SEARCH_ORDER_FLUFFY_SW_LIB_MODULES "/modules.dep" },
+			{ },
+		},
+	});
+
 TESTSUITE_MAIN();

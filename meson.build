@@ -34,7 +34,7 @@ cdata.set10('_GNU_SOURCE', true)
 ################################################################################
 
 _funcs = [
-  'open64', 'stat64', 'fopen64', '__stat64_time64',
+  'open64', 'stat64', 'fopen64', '__stat64_time64', 'glob64',
   'secure_getenv',
 ]
 foreach func : _funcs

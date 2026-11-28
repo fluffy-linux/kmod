@@ -45,8 +45,14 @@ static const char *const default_config_paths[] = {
 	// clang-format off
 	SYSCONFDIR "/modprobe.d",
 	"/run/modprobe.d",
+#ifdef VENDOR_PKG_PREFIX
+	VENDOR_PKG_PREFIX "/*/etc/modprobe.d",
+#endif
 	"/usr/local/lib/modprobe.d",
 	DISTCONFDIR "/modprobe.d",
+#ifdef VENDOR_PKG_PREFIX
+	VENDOR_PKG_PREFIX "/*/lib/modprobe.d",
+#endif
 	"/lib/modprobe.d",
 	NULL,
 	// clang-format on

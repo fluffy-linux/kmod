@@ -7,6 +7,7 @@
 #include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
+#include <glob.h>
 #include <stdarg.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -1013,6 +1014,37 @@ static int conf_files_list(struct kmod_ctx *ctx, struct kmod_list **list,
 	return 0;
 }
 
+static int kmod_config_add_path(struct kmod_ctx *ctx, struct kmod_list **list,
+				struct kmod_list **path_list, const char *path)
+{
+	unsigned long long path_stamp = 0;
+	size_t pathlen;
+	struct kmod_list *tmp;
+	struct kmod_config_path *cf;
+
+	pathlen = strlen(path) + 1;
+	cf = malloc(sizeof(*cf) + pathlen);
+	if (cf == NULL)
+		return -ENOMEM;
+
+	memcpy(cf->path, path, pathlen);
+
+	if (conf_files_list(ctx, list, cf->path, &path_stamp) < 0) {
+		free(cf);
+		return 0;
+	}
+
+	cf->stamp = path_stamp;
+
+	tmp = kmod_list_append(*path_list, cf);
+	if (tmp == NULL) {
+		free(cf);
+		return -ENOMEM;
+	}
+	*path_list = tmp;
+	return 0;
+}
+
 int kmod_config_new(struct kmod_ctx *ctx, struct kmod_config **p_config,
 		    const char *const *config_paths)
 {
@@ -1026,28 +1058,24 @@ int kmod_config_new(struct kmod_ctx *ctx, struct kmod_config **p_config,
 
 	for (i = 0; config_paths[i] != NULL; i++) {
 		const char *path = config_paths[i];
-		unsigned long long path_stamp = 0;
-		size_t pathlen;
-		struct kmod_list *tmp;
-		struct kmod_config_path *cf;
 
-		if (conf_files_list(ctx, &list, path, &path_stamp) < 0)
-			continue;
+		if (strpbrk(path, "*?[") != NULL) {
+			glob_t gl;
+			size_t j;
 
-		pathlen = strlen(path) + 1;
-		cf = malloc(sizeof(*cf) + pathlen);
-		if (cf == NULL)
-			goto oom;
-
-		cf->stamp = path_stamp;
-		memcpy(cf->path, path, pathlen);
-
-		tmp = kmod_list_append(path_list, cf);
-		if (tmp == NULL) {
-			free(cf);
+			if (glob(path, GLOB_NOESCAPE, NULL, &gl) != 0)
+				continue;
+			for (j = 0; j < gl.gl_pathc; j++) {
+				if (kmod_config_add_path(ctx, &list, &path_list,
+							 gl.gl_pathv[j]) < 0) {
+					globfree(&gl);
+					goto oom;
+				}
+			}
+			globfree(&gl);
+		} else if (kmod_config_add_path(ctx, &list, &path_list, path) < 0) {
 			goto oom;
 		}
-		path_list = tmp;
 	}
 
 	*p_config = config = calloc(1, sizeof(struct kmod_config));

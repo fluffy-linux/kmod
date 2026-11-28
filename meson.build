@@ -226,7 +226,9 @@ foreach tuple : _customdirs
   set_variable(dir_option, customdir)
 endforeach
 
-foreach confdir : [sysconfdir, distconfdir]
+# Fluffy: /etc is stateless and belongs to the admin; a package never
+# installs into it.  Only the vendor directory is created.
+foreach confdir : [distconfdir]
   install_emptydir(confdir / 'depmod.d')
   install_emptydir(confdir / 'modprobe.d')
 endforeach
